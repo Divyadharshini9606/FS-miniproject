@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html ng-app="movieApp">
+<head>
+<title>Movie Review App</title>
+
+<script src="https://ajax.googleapis.com/ajax/libs/angularjs/1.8.2/angular.min.js"></script>
+
+<style>
+body { background:#0f0f0f; color:white; font-family:Arial; margin:0; }
+
+nav {
+  background:black;
+  padding:15px;
+  text-align:center;
+  box-shadow:0 0 15px #ff2e93;
+}
+nav a {
+  color:#ff2e93;
+  margin:15px;
+  cursor:pointer;
+  font-weight:bold;
+}
+
+.container { max-width:750px; margin:auto; padding:20px; }
+
+input, textarea {
+  width:100%;
+  padding:10px;
+  margin:8px 0;
+  border-radius:6px;
+  border:none;
+}
+
+button {
+  background:#ff2e93;
+  color:white;
+  border:none;
+  padding:8px 12px;
+  margin:5px;
+  border-radius:6px;
+  cursor:pointer;
+}
+button:hover { background:#ff5cb8; }
+
+.card {
+  background:#1a1a1a;
+  padding:15px;
+  margin-top:15px;
+  border-radius:12px;
+  box-shadow:0 0 10px #ff2e93;
+}
+
+/* ✅ FIXED POSTER */
+.poster {
+  width:100%;
+  height:auto;              /* show full image */
+  max-height:none;          /* remove restriction */
+  object-fit:contain;       /* no cropping */
+  border-radius:10px;
+  margin-bottom:10px;
+  background:black;
+}
+
+.profile-pic {
+  width:120px;
+  height:120px;
+  border-radius:50%;
+  border:3px solid #ff2e93;
+}
+</style>
+</head>
+
+<body ng-controller="mainCtrl">
+
+<nav ng-show="currentUser">
+<a ng-click="changePage('home')">Home</a>
+<a ng-click="changePage('reviews')">Reviews</a>
+<a ng-click="changePage('ratings')">Ratings</a>
+<a ng-click="changePage('profile')">Profile</a>
+<a ng-click="logout()">Logout</a>
+</nav>
+
+<div class="container">
+
+<!-- LOGIN -->
+<div ng-show="page=='login'">
+<h2>Login</h2>
+<input ng-model="login.username" placeholder="Username">
+<input type="password" ng-model="login.password" placeholder="Password">
+<button ng-click="loginUser()">Login</button>
+<p><a ng-click="changePage('signup')" style="color:#ff2e93;">Signup</a></p>
+</div>
+
+<!-- SIGNUP -->
+<div ng-show="page=='signup'">
+<h2>Signup</h2>
+<input ng-model="signup.username" placeholder="Username">
+<input type="password" ng-model="signup.password" placeholder="Password">
+<input ng-model="signup.email" placeholder="Email">
+<button ng-click="signupUser()">Signup</button>
+</div>
+
+<!-- HOME -->
+<div ng-show="page=='home'">
+<h2>Welcome {{currentUser.username}}</h2>
+
+<input ng-model="newReview.movie" placeholder="Movie Name">
+<input type="number" ng-model="newReview.rating" placeholder="Rating">
+<textarea ng-model="newReview.text" placeholder="Review"></textarea>
+
+<button ng-click="addReview()">Add Review</button>
+
+<div class="card" ng-repeat="r in reviews">
+<img ng-if="r.poster" ng-src="{{r.poster}}" class="poster">
+
+<b>{{r.movie}}</b>
+<p>{{r.text}}</p>
+<p>⭐ {{r.rating}}</p>
+
+👍 {{r.likes}} 👎 {{r.dislikes}} <br>
+
+<button ng-click="like(r)">Like</button>
+<button ng-click="dislike(r)">Dislike</button>
+
+<h4>Comments</h4>
+<div ng-repeat="c in r.comments">
+<b>{{c.user}}:</b> {{c.text}}
+</div>
+
+<input ng-model="r.newComment" placeholder="Comment">
+<button ng-click="addComment(r)">Add</button>
+</div>
+</div>
+
+<!-- REVIEWS -->
+<div ng-show="page=='reviews'">
+<h2>Reviews</h2>
+<div class="card" ng-repeat="r in reviews">
+<img ng-if="r.poster" ng-src="{{r.poster}}" class="poster">
+<b>{{r.movie}}</b>
+<p>{{r.text}}</p>
+👍 {{r.likes}} 👎 {{r.dislikes}}
+</div>
+</div>
+
+<!-- RATINGS -->
+<div ng-show="page=='ratings'">
+<h2>Ratings</h2>
+<div class="card" ng-repeat="r in reviews">
+<img ng-if="r.poster" ng-src="{{r.poster}}" class="poster">
+<b>{{r.movie}}</b>
+<p>⭐ {{r.rating}}</p>
+</div>
+</div>
+
+<!-- PROFILE -->
+<div ng-show="page=='profile'">
+<h2>Profile</h2>
+
+<img ng-src="{{currentUser.photo || 'https://via.placeholder.com/120'}}" class="profile-pic"><br><br>
+
+<input type="file" onchange="angular.element(this).scope().uploadPhoto(this)">
+
+<p><b>Name:</b> {{currentUser.username}}</p>
+<p><b>Email:</b> {{currentUser.email}}</p>
+<p><b>Password:</b> {{currentUser.password}}</p>
+</div>
+
+</div>
+
+<script>
+angular.module("movieApp",[])
+.controller("mainCtrl",function($scope,$http){
+
+$scope.page="login";
+
+$scope.users=JSON.parse(localStorage.getItem("users"))||[];
+$scope.reviews=JSON.parse(localStorage.getItem("reviews"))||[];
+
+$scope.login={};
+$scope.signup={};
+$scope.newReview={};
+
+$scope.changePage=function(p){ $scope.page=p; };
+
+$scope.signupUser=function(){
+$scope.users.push(angular.copy($scope.signup));
+localStorage.setItem("users",JSON.stringify($scope.users));
+$scope.signup={};
+$scope.page="login";
+};
+
+$scope.loginUser=function(){
+let user=$scope.users.find(u=>u.username==$scope.login.username && u.password==$scope.login.password);
+if(user){
+$scope.currentUser=user;
+$scope.page="home";
+}else{
+alert("Invalid login");
+}
+};
+
+$scope.logout=function(){
+$scope.currentUser=null;
+$scope.page="login";
+};
+
+$scope.addReview=function(){
+
+let review=angular.copy($scope.newReview);
+review.likes=0;
+review.dislikes=0;
+review.comments=[];
+
+$http.get("https://api.tvmaze.com/search/shows?q="+review.movie)
+.then(res=>{
+if(res.data.length>0 && res.data[0].show.image){
+review.poster=res.data[0].show.image.original; // 🔥 HIGH QUALITY IMAGE
+}
+saveReview(review);
+})
+.catch(()=>saveReview(review));
+};
+
+function saveReview(r){
+$scope.reviews.push(r);
+localStorage.setItem("reviews",JSON.stringify($scope.reviews));
+$scope.newReview={};
+}
+
+$scope.like=r=>{r.likes++; save();}
+$scope.dislike=r=>{r.dislikes++; save();}
+
+$scope.addComment=function(r){
+r.comments.push({user:$scope.currentUser.username,text:r.newComment});
+r.newComment="";
+save();
+};
+
+function save(){
+localStorage.setItem("reviews",JSON.stringify($scope.reviews));
+}
+
+$scope.uploadPhoto=function(input){
+let reader=new FileReader();
+reader.onload=function(e){
+$scope.$apply(()=>{
+$scope.currentUser.photo=e.target.result;
+localStorage.setItem("users",JSON.stringify($scope.users));
+});
+};
+reader.readAsDataURL(input.files[0]);
+};
+
+});
+</script>
+
+</body>
+</html>
